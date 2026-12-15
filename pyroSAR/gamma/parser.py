@@ -21,6 +21,8 @@ from spatialist.ancillary import finder, dissolve
 
 from pyroSAR.examine import ExamineGamma
 
+from .auxil import check_executable_permissions
+
 import logging
 
 log = logging.getLogger(__name__)
@@ -44,20 +46,14 @@ def parse_command(command: str, indent: str = '    ') -> str:
         the full Python function text
 
     """
-    SBIT_SET_MASK = 3072
 
     # run the command without passing arguments to just catch its usage description
     command = which(command)
     if command is None:
-        raise OSError('command does not exist')
+        raise FileNotFoundError('command does not exist')
     
     # check if S-Bit is set for command and abort process if so
-    mode = os.stat(command).st_mode
-    isset =  mode & SBIT_SET_MASK
-
-    if isset:
-        raise OSError(f'S-Bit set for command {command}\n\t'
-            ' S-Bit prevent usage of shared libraries managed by LD_LIBRARY_PATH and is therefore prohibited')
+    check_executable_permissions(command)
     
     command_base = os.path.basename(command)
     proc = sp.Popen(command, stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.PIPE, universal_newlines=True)
@@ -735,7 +731,7 @@ def parse_module(directory: str, outfile: str) -> None:
             out.write(outstring)
 
 
-def initialparse() -> None:
+def initialparse(force: bool = False) -> None:
     """
     automatic parsing of GAMMA commands.
     This function will detect the GAMMA installation via environment variable
@@ -758,10 +754,24 @@ def initialparse() -> None:
     target = os.path.join(f"{sys.prefix}/share/pyrosar/gamma/{gammaVersion}/parse")
     
     if not os.path.isdir(target):
-        os.makedirs(target)
+        # create target directory with possible missing intermediate dirs 
+        os.makedirs(target,exist_ok=True)
+    else :
+        if force :
+            # force deletion of complete former installation
+            
+            for f in os.listdir(target):
+                removeFile = f'{target}/{f}'
+                if os.path.isfile(removeFile) :
+                    os.remove(removeFile)
+        else : 
+            # delete old interface file to prevent usage in case of failed incremential re-parsing run
+            if os.path.exists(f'{target}/__init__.py') :
+                os.remove(f'{target}/__init__.py')
+
     for module in finder(home, ['[A-Z]*'], foldermode=2, recursive=False):
         outfile = os.path.join(target, os.path.basename(module).lower() + '.py')
-        if not os.path.isfile(outfile):
+        if not os.path.isfile(outfile) :
             log.info(f'parsing module {os.path.basename(module)} to {outfile}')
             try:
                 parse_module(module, outfile)

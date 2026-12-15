@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 
 """
 Creates python help functions for GAMMA programs
@@ -9,11 +8,30 @@ helpers are stored in {sys.prefix}/share/pyrosar/gamma/{gammaVersion}/parse
 import sys
 import os
 import importlib
+import argparse
 
 from  pyroSAR.gamma import parser , api
 
 def main():
-    # check needed environment 
+    
+    argParser = argparse.ArgumentParser(
+        description=(
+            'Generate Python wrappers for GAMMA commands'
+        )
+    )
+    
+    argParser.add_argument(
+        '--force',
+        action='store_true',
+        help='Regenerate existing GAMMA helpers.'
+    )
+    
+    
+    args = argParser.parse_args()
+
+    parser.initialparse(force=args.force)
+
+# check needed environment 
 
     neededEnvVars = ('GAMMA_HOME','GAMMA_RASTER','LD_LIBRARY_PATH') 
     for actVar in neededEnvVars :
@@ -31,4 +49,3 @@ def main():
 
 if __name__ == '__main__':
     main()
-
